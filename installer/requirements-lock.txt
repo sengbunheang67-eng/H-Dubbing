@@ -1,0 +1,33 @@
+# Exact versions installed by the H Dubbing Setup (the combination tested on the developer PC).
+# torch / torchaudio are installed separately by setup_env.ps1 (CUDA build for NVIDIA GPUs, CPU build otherwise).
+
+# UI
+PyQt6==6.12.1
+PyQt6-Qt6==6.12.1
+QtAwesome==1.4.2
+
+# Audio / video
+numpy==2.4.4
+scipy==1.17.1
+soundfile==0.13.1
+opencv-python==4.13.0.92
+pillow==11.3.0
+demucs==4.1.0
+
+# Speech-to-text, voice-prints
+openai-whisper==20250625
+funasr==1.3.1
+modelscope==1.37.0
+scikit-learn==1.8.0
+
+# Translation / TTS
+openai==3.58.0
+google-genai==2.6.0
+deep-translator==1.11.4
+edge-tts==7.3.1
+
+# Helpers
+psutil==7.2.2
+python-dotenv==1.2.2
+requests==2.34.2
+tqdm==4.67.3

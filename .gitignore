@@ -1,0 +1,57 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+
+# Environment Variables & Keys
+.env
+
+# Workspace data & Generated audio/video
+workspace/temp/*
+!workspace/temp/.gitkeep
+workspace/output/*
+!workspace/output/.gitkeep
+
+# Models & Weights
+models/
+*.pt
+*.bin
+*.onnx
+
+# IDE / Editor
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Release builds & update state
+dist/
+config/update_state.json
+build/
+
+# User data (never upload: API keys, personal settings, work files)
+workspace/
+config/user_presets.json
+ui/styles/current_theme.txt
+*.log
+
+# Too large for git (100 MB limit) - shipped inside the Setup in GitHub Releases
+ffmpeg.exe
+
+# Local test / scratch folders
+scratch/
+tests/
+test_verify_out/
+tmp_verify_echo/
+.claude/
