@@ -81,11 +81,31 @@ def save_result(app_dir: Path, result: dict):
         pass
 
 
+_NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
+
+
+def _requirements_file(app_dir: Path) -> Path:
+    """Installed (Setup) copies use the pinned lock file; a source checkout uses requirements.txt.
+    The unpinned requirements.txt could upgrade libraries the app was never tested with."""
+    lock = app_dir / "installer" / "requirements-lock.txt"
+    return lock if lock.exists() else app_dir / "requirements.txt"
+
+
+def _console_python(python: str) -> str:
+    """pip needs python.exe; the app itself runs under pythonw.exe."""
+    if python.lower().endswith("pythonw.exe"):
+        cand = python[:-len("pythonw.exe")] + "python.exe"
+        if os.path.exists(cand):
+            return cand
+    return python
+
+
 def install(app_dir: Path, zip_path: Path, python: str, old_v: str, new_v: str) -> dict:
     backup_dir = app_dir / "workspace" / "update_backups" / f"v{old_v}"
     backup_dir.mkdir(parents=True, exist_ok=True)
     written, created = [], []
-    old_req = (app_dir / "requirements.txt").read_bytes() if (app_dir / "requirements.txt").exists() else b""
+    req_file = _requirements_file(app_dir)
+    old_req = req_file.read_bytes() if req_file.exists() else b""
     try:
         with zipfile.ZipFile(zip_path) as z:
             for name, rel in zip_members(z):
@@ -113,11 +133,13 @@ def install(app_dir: Path, zip_path: Path, python: str, old_v: str, new_v: str) 
                     raise PermissionError(f"Locked: {rel}")
         log(app_dir, f"Installed v{new_v}: {len(written)} files replaced, {len(created)} new")
 
-        new_req = (app_dir / "requirements.txt").read_bytes() if (app_dir / "requirements.txt").exists() else b""
+        req_file = _requirements_file(app_dir)
+        new_req = req_file.read_bytes() if req_file.exists() else b""
         if new_req and new_req != old_req:
-            log(app_dir, "requirements.txt changed -> pip install -r requirements.txt")
-            r = subprocess.run([python, "-m", "pip", "install", "-r", str(app_dir / "requirements.txt")],
-                               capture_output=True, text=True, cwd=str(app_dir))
+            log(app_dir, f"{req_file.name} changed -> pip install -r {req_file.name}")
+            r = subprocess.run([_console_python(python), "-m", "pip", "install", "--no-warn-script-location",
+                                "-r", str(req_file)],
+                               capture_output=True, text=True, cwd=str(app_dir), creationflags=_NO_WINDOW)
             log(app_dir, f"pip exit={r.returncode} {r.stdout[-1500:]} {r.stderr[-1500:]}")
             if r.returncode != 0:
                 raise RuntimeError("pip install បរាជ័យ (មើល workspace/logs/update.log)")
