@@ -43,6 +43,7 @@ build/
 # User data (never upload: API keys, personal settings, work files)
 workspace/
 config/user_presets.json
+config/ui_background.json
 ui/styles/current_theme.txt
 *.log
 

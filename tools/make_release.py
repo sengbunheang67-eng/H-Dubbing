@@ -19,7 +19,7 @@ from config.version import APP_VERSION, UPDATE_REPO  # noqa: E402
 
 EXCLUDE_DIRS = {"workspace", "__pycache__", ".git", "venv", ".venv", "dist", "build", "scratch", "tests",
                 "tmp_verify_echo", "test_verify_out", ".claude", ".vscode", ".idea"}
-EXCLUDE_FILES = {".env", "config/user_presets.json", "config/update_state.json", "ui/styles/current_theme.txt"}
+EXCLUDE_FILES = {".env", "config/user_presets.json", "config/update_state.json", "ui/styles/current_theme.txt", "config/ui_background.json"}
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".log", ".part"}
 
 

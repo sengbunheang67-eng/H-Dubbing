@@ -107,6 +107,7 @@ class TopBar(QFrame):
     guide_clicked = pyqtSignal()
     advanced_settings_requested = pyqtSignal()
     check_updates_requested = pyqtSignal()
+    background_requested = pyqtSignal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -221,6 +222,8 @@ class TopBar(QFrame):
             self.theme_action_group.addAction(act)
             theme_menu.addAction(act)
         settings_menu.addSeparator()
+        act_bg = settings_menu.addAction("🖼 ផ្ទៃខាងក្រោយ (Background)...")
+        act_bg.triggered.connect(self.background_requested.emit)
         act_adv = settings_menu.addAction("⚙️ Preset កម្រិតខ្ពស់ (Advanced Settings)...")
         act_adv.triggered.connect(self.advanced_settings_requested.emit)
         act_upd = settings_menu.addAction(f"🔄 ពិនិត្យ Update (កំណែ v{APP_VERSION})")

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from PyQt6.QtCore import QObject, QRunnable, QThreadPool, pyqtSignal
 
-from core.video_processor import VideoProcessor
+from core.video_processor import VideoProcessor, write_clean_srt
 from core.separator import AudioSeparator
 from core.transcriber import AudioTranscriber
 from core.translator import ContentTranslator
@@ -292,6 +292,11 @@ def _run_ai_stage(ctx: VideoJobContext, signals: VideoTaskSignals, log_fn) -> bo
     )
     engine_used = getattr(translator, "last_engine", "")
     khmer_ratio = float(getattr(translator, "last_khmer_ratio", 1.0) or 0.0)
+    if ctx.segments and khmer_ratio < 0.5:
+        # Khmer voices cannot read Chinese: rendering now would give a video with no speech
+        raise RuntimeError(
+            f"បកប្រែបរាជ័យ (បានខ្មែរតែ {int(khmer_ratio * 100)}%) — Server AI បកប្រែប្រហែលរវល់/អស់ Token។ "
+            "សូមរង់ចាំបន្តិច រួច Render ភាគនេះម្ដងទៀត")
     if ctx.segments and engine_used == "deep-translator":
         msg = "AI បកប្រែ (Nisay/Gemini) បរាជ័យ — បានប្រើ Deep Translator ជំនួស (គុណភាពទាប)"
         ctx.warnings.append(msg)
@@ -311,7 +316,7 @@ def _run_ai_stage(ctx: VideoJobContext, signals: VideoTaskSignals, log_fn) -> bo
         sub_dir = ctx.subtitles_dir or (ctx.source_output_dir / "Subtitles")
         sub_dir.mkdir(parents=True, exist_ok=True)
         if ctx.khmer_srt.exists():
-            shutil.copy2(ctx.khmer_srt, sub_dir / f"{ctx.video_path.stem}_khmer.srt")
+            write_clean_srt(ctx.khmer_srt, sub_dir / f"{ctx.video_path.stem}_khmer.srt")  # no [ប្រុស]/[ស្រី]
         if ctx.original_srt.exists():
             shutil.copy2(ctx.original_srt, sub_dir / f"{ctx.video_path.stem}_original.srt")
     except Exception as srt_err:

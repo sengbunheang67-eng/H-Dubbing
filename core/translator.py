@@ -9,6 +9,7 @@ Features:
 import os
 import re
 import json
+import time
 import urllib.request
 import urllib.error
 from pathlib import Path
@@ -18,6 +19,10 @@ from utils.logger import setup_logger
 logger = setup_logger("ContentTranslator")
 
 BROWSER_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
+NISAY_MODELS = ("gemini-3.8-flash-high", "gpt-5.6-luna")
+NISAY_RETRY_WAITS = (0, 10, 30, 60)   # seconds before each round over all models
+
 
 class ContentTranslator:
     def __init__(
@@ -224,6 +229,48 @@ class ContentTranslator:
 
         return all_translated
 
+    def _request_nisay_once(self, endpoint, headers, payload, active_key) -> str:
+        """One request to one model: OpenAI SDK first, plain HTTP if the SDK itself fails."""
+        try:
+            from openai import OpenAI
+            client = OpenAI(base_url=self.nisay_base, api_key=active_key, timeout=75.0, max_retries=0)
+            resp = client.chat.completions.create(model=payload["model"], temperature=payload["temperature"],
+                                                  messages=payload["messages"])
+            return resp.choices[0].message.content or ""
+        except Exception as oe:
+            if getattr(oe, "status_code", None) is not None:
+                raise  # the server answered with an error: asking again over plain HTTP changes nothing
+            logger.warning(f"OpenAI SDK error ({oe}). Trying direct HTTP request...")
+            req = urllib.request.Request(endpoint, data=json.dumps(payload).encode("utf-8"), headers=headers)
+            with urllib.request.urlopen(req, timeout=75) as response:
+                return json.loads(response.read().decode("utf-8"))["choices"][0]["message"]["content"] or ""
+
+    def _request_nisay_with_retry(self, endpoint, headers, payload, active_key) -> str:
+        """
+        "503 model temporarily unavailable" used to give up after ~30 s and leave the episode in Chinese.
+        Try the chosen model, then the other Nisay model, then wait and go round again.
+        """
+        models = [payload["model"]] + [m for m in NISAY_MODELS if m != payload["model"]]
+        last_error = RuntimeError("Nisay returned an empty answer")
+        for round_no, wait in enumerate(NISAY_RETRY_WAITS):
+            if wait:
+                logger.info(f"Nisay busy, waiting {wait}s before retry round {round_no + 1}...")
+                time.sleep(wait)
+            for model in models:
+                try:
+                    text = self._request_nisay_once(endpoint, headers, dict(payload, model=model), active_key)
+                    if text:
+                        if model != payload["model"]:
+                            logger.warning(f"{payload['model']} unavailable: translated with {model} instead")
+                        return text
+                except Exception as e:
+                    last_error = e
+                    code = getattr(e, "status_code", None) or getattr(e, "code", None)
+                    logger.warning(f"Nisay {model} error: {e}")
+                    if code in (401, 402, 403):
+                        raise  # key / balance problem: retrying cannot help
+        raise last_error
+
     def _translate_nisay_chunk(self, segments: list, target_lang: str, prev_context: list = None) -> list:
         """Translates a single chunk of segments via Nisay API"""
         srt_input = self._build_chunk_prompt_input(segments, prev_context=prev_context)
@@ -266,34 +313,7 @@ class ContentTranslator:
             ]
         }
 
-        raw_text = ""
-        # 1. First try official OpenAI SDK for maximum speed and reliability
-        try:
-            from openai import OpenAI
-            client = OpenAI(base_url=self.nisay_base, api_key=active_key, timeout=75.0)
-            chat_resp = client.chat.completions.create(
-                model=model,
-                temperature=0.2,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": srt_input}
-                ]
-            )
-            raw_text = chat_resp.choices[0].message.content or ""
-        except Exception as oe:
-            logger.warning(f"OpenAI SDK error ({oe}). Trying direct HTTP request...")
-            for attempt in range(2):
-                try:
-                    req = urllib.request.Request(endpoint, data=json.dumps(payload).encode("utf-8"), headers=headers)
-                    with urllib.request.urlopen(req, timeout=75) as response:
-                        res_data = json.loads(response.read().decode("utf-8"))
-                        raw_text = res_data["choices"][0]["message"]["content"]
-                    if raw_text:
-                        break
-                except Exception as e:
-                    logger.warning(f"Nisay chunk attempt {attempt+1} error: {e}")
-                    if attempt == 1:
-                        raise e
+        raw_text = self._request_nisay_with_retry(endpoint, headers, payload, active_key)
 
         parsed_segments = self._parse_srt(raw_text)
         return self._merge_parsed_chunk(segments, parsed_segments)

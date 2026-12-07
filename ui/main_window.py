@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import (
     QSplitter, QMessageBox, QApplication
 )
 from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QPainter
 
 from ui.components.top_bar import TopBar
 from ui.components.media_bin import MediaBin
@@ -41,6 +42,7 @@ from config.version import APP_NAME, APP_VERSION, UPDATE_REPO
 from core import updater
 from ui.components.update_dialog import UpdateCheckWorker, UpdateDialog
 from ui.components.speaker_review_dialog import SpeakerReviewDialog
+from ui.components.app_background import BackgroundPainter, BackgroundDialog, save_config as save_bg_config
 
 logger = setup_logger("MainWindow")
 
@@ -137,6 +139,7 @@ class MainWindow(QMainWindow):
         QTimer.singleShot(4000, lambda: self.check_for_updates(manual=False))
         self.top_bar.api_key_clicked.connect(self.open_api_key_dialog)
         self.top_bar.theme_changed.connect(self.apply_theme)
+        self.top_bar.background_requested.connect(self.open_background_dialog)
         self.top_bar.preferences_changed.connect(self.persist_all_presets)
         self.control_panel.bgm_volume_changed.connect(self.on_bgm_volume_changed)
         self.control_panel.generate_thumbnail_requested.connect(self.on_manual_generate_thumbnail)
@@ -560,10 +563,41 @@ class MainWindow(QMainWindow):
         target.mkdir(parents=True, exist_ok=True)
         subprocess.Popen(f'explorer "{os.path.normpath(target)}"')
 
+    # ---- background image ----------------------------------------------------------------------
+    def _bg(self) -> BackgroundPainter:
+        if not hasattr(self, "_bg_painter"):
+            self._bg_painter = BackgroundPainter()
+        return self._bg_painter
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        drawn = self._bg().paint(p, self.rect())
+        p.end()
+        if not drawn:
+            super().paintEvent(event)
+
+    def _apply_background(self, cfg: dict):
+        was = self._bg().active
+        self._bg().set_config(cfg)
+        if self._bg().active != was:
+            self.load_stylesheet()  # panels see-through only while a picture is shown
+        self.update()
+
+    def open_background_dialog(self):
+        dlg = BackgroundDialog(self._bg().cfg, self)
+        dlg.preview.connect(self._apply_background)
+        if dlg.exec() == BackgroundDialog.DialogCode.Accepted:
+            self._apply_background(dlg.cfg)
+            try:
+                save_bg_config(dlg.cfg)
+            except Exception as e:
+                logger.warning(f"Could not save background: {e}")
+            self.status_bar.showMessage("🖼 បានរក្សាទុកផ្ទៃខាងក្រោយ", 4000)
+
     def load_stylesheet(self, theme_key: str = None):
         theme = theme_key or load_saved_theme()
         try:
-            qss = get_theme_stylesheet(theme)
+            qss = get_theme_stylesheet(theme, translucent=self._bg().active)
             app = QApplication.instance()
             if app:
                 app.setStyleSheet(qss)

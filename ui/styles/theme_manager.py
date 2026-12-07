@@ -624,9 +624,25 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
 
 CURRENT_THEME_FILE = Path(__file__).resolve().parent / "current_theme.txt"
 
-def get_theme_stylesheet(theme_key: str = "obsidian") -> str:
+# With a background image, these surfaces become see-through (alpha) so the image shows behind them
+_TRANSLUCENT = {"bg_panel": 0.50, "bg_topbar": 0.58, "bg_card": 0.62, "bg_card_hover": 0.78,
+                "bg_input": 0.72, "bg_input_focus": 0.86, "status_bg": 0.62, "badge_bg": 0.75}
+
+
+def _rgba(hex_color: str, alpha: float) -> str:
+    h = hex_color.lstrip("#")
+    if len(h) != 6:
+        return hex_color
+    return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {int(alpha * 255)})"
+
+
+def get_theme_stylesheet(theme_key: str = "obsidian", translucent: bool = False) -> str:
     """Generates and returns QSS stylesheet string for the requested theme"""
-    theme_data = THEMES.get(theme_key, THEMES["h_red"])
+    theme_data = dict(THEMES.get(theme_key, THEMES["h_red"]))
+    if translucent:
+        for k, a in _TRANSLUCENT.items():
+            if k in theme_data:
+                theme_data[k] = _rgba(theme_data[k], a)
     return QSS_TEMPLATE.format(**theme_data)
 
 def get_available_themes() -> dict:

@@ -77,6 +77,9 @@ class TTSEngine:
 
             if not clean_text:
                 return None
+            if (any("一" <= c <= "鿿" for c in clean_text)
+                    and not any("ក" <= c <= "៿" for c in clean_text)):
+                return _FAILED  # untranslated Chinese: the Khmer voices can never read it
 
             # Determine Voice: Multi-character Gender vs Fixed Voice
             gender = seg.get("gender", "auto")
@@ -148,7 +151,7 @@ class TTSEngine:
 
         # Second chance for lines that failed: one at a time, after a pause (the server was
         # usually just throttling the burst of parallel requests).
-        missing = [i for i, f in enumerate(snippet_files) if f is _FAILED]
+        missing = [i for i, f in enumerate(snippet_files) if f is _FAILED and not self._untranslated(segments[i])]
         if missing:
             logger.warning(f"TTS: {len(missing)} line(s) failed, retrying them slowly...")
             await asyncio.sleep(3.0)
@@ -159,7 +162,7 @@ class TTSEngine:
         # Third chance: Microsoft's Khmer voices randomly return "No audio" for some longer sentences
         # while short phrases almost always work (measured: whole line 0/6, its two halves 3/6 and 5/6,
         # single words 6/6). Speak the line in shorter pieces and join them.
-        missing = [i for i, f in enumerate(snippet_files) if f is _FAILED]
+        missing = [i for i, f in enumerate(snippet_files) if f is _FAILED and not self._untranslated(segments[i])]
         if missing:
             logger.warning(f"TTS: {len(missing)} line(s) still failing, speaking them in shorter pieces...")
             for i in missing:
@@ -182,6 +185,11 @@ class TTSEngine:
     def _clean_text(seg) -> str:
         return (seg.get("text", "").strip().replace("[ប្រុស]", "").replace("[ស្រី]", "")
                 .replace("[Male]", "").replace("[Female]", "").strip())
+
+    @classmethod
+    def _untranslated(cls, seg) -> bool:
+        t = cls._clean_text(seg)
+        return any("一" <= c <= "鿿" for c in t) and not any("ក" <= c <= "៿" for c in t)
 
     def _voice_for(self, seg) -> str:
         if self.voice not in ["auto_detect", "auto_multi_voice", "auto", None, ""]:

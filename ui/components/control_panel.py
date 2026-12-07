@@ -585,6 +585,25 @@ class ControlPanel(QFrame):
         self.inline_combo_sub_color.addItem("ពណ៌ផ្ទៃមេឃ (Cyan)", "&H00FFFF00")
         self.inline_combo_sub_color.currentIndexChanged.connect(self._on_inline_changed)
         sl.addWidget(self.inline_combo_sub_color)
+        sub_row = QHBoxLayout()
+        self.inline_combo_sub_style = QComboBox()
+        self.inline_combo_sub_style.addItem("✒️ អក្សរមានស៊ុមខ្មៅ", "outline")
+        self.inline_combo_sub_style.addItem("⬛ ប្រអប់ខ្មៅថ្លា", "box")
+        self.inline_combo_sub_style.setToolTip("រចនាបថ Subtitle ខ្មែរ")
+        self.inline_combo_sub_style.currentIndexChanged.connect(self._on_inline_changed)
+        self.inline_combo_sub_size = QComboBox()
+        self.inline_combo_sub_size.addItem("ទំហំ៖ តូច", "small")
+        self.inline_combo_sub_size.addItem("ទំហំ៖ មធ្យម", "medium")
+        self.inline_combo_sub_size.addItem("ទំហំ៖ ធំ", "large")
+        self.inline_combo_sub_size.setCurrentIndex(1)
+        self.inline_combo_sub_size.currentIndexChanged.connect(self._on_inline_changed)
+        sub_row.addWidget(self.inline_combo_sub_style, stretch=1)
+        sub_row.addWidget(self.inline_combo_sub_size, stretch=1)
+        sl.addLayout(sub_row)
+        sub_tip = QLabel("💡 ពុម្ពអក្សរ Battambang • បើបើក Blur Mask, Subtitle ខ្មែរនឹងនៅចំកណ្ដាលតំបន់ Blur (ជំនួស Subtitle ចាស់)")
+        sub_tip.setObjectName("MutedText")
+        sub_tip.setWordWrap(True)
+        sl.addWidget(sub_tip)
         self._pages["Subtitle"] = p_sub
 
         # Page 4: Blur Mask
@@ -1000,6 +1019,8 @@ class ControlPanel(QFrame):
             "watermark_size": self.inline_slider_txt_size.value(),
             "burn_subtitles": self.inline_check_sub.isChecked(),
             "subtitle_color": self.inline_combo_sub_color.currentData() or "&H00FFFFFF",
+            "subtitle_style": self.inline_combo_sub_style.currentData() or "outline",
+            "subtitle_size": self.inline_combo_sub_size.currentData() or "medium",
             "bgm_volume": self.get_bgm_volume(),
             "vocal_volume": self.inline_slider_vocal.value() / 100.0,
             "echo_level": self.inline_slider_echo.value() / 100.0,
@@ -1039,6 +1060,11 @@ class ControlPanel(QFrame):
             self.inline_check_spk_memory.setChecked(bool(presets.get("speaker_memory", True)))
             self.inline_check_spk_memory.setEnabled(self.inline_check_spk_group.isChecked())
             self.inline_check_sub.setChecked(bool(presets.get("burn_subtitles", True)))
+            for combo, key, default in ((self.inline_combo_sub_style, "subtitle_style", "outline"),
+                                        (self.inline_combo_sub_size, "subtitle_size", "medium")):
+                k = combo.findData(presets.get(key, default))
+                if k >= 0:
+                    combo.setCurrentIndex(k)
             idx_sc = self.inline_combo_sub_color.findData(presets.get("subtitle_color", "&H00FFFFFF"))
             if idx_sc >= 0:
                 self.inline_combo_sub_color.setCurrentIndex(idx_sc)

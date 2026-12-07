@@ -125,6 +125,7 @@ begin
       DelTree(ExpandConstant('{app}\workspace'), True, True, True);
       DeleteFile(ExpandConstant('{app}\.env'));
       DeleteFile(ExpandConstant('{app}\config\user_presets.json'));
+      DeleteFile(ExpandConstant('{app}\config\ui_background.json'));
       DeleteFile(ExpandConstant('{app}\ui\styles\current_theme.txt'));
       RemoveDir(ExpandConstant('{app}\config'));
       RemoveDir(ExpandConstant('{app}'));

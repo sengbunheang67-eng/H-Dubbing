@@ -198,7 +198,8 @@ class DubbingPipelineWorker(QThread):
                 # Copy subtitles to dedicated Subtitles folder
                 try:
                     if khmer_srt.exists():
-                        shutil.copy2(khmer_srt, subtitles_dir / f"{video_path.stem}_khmer.srt")
+                        from core.video_processor import write_clean_srt
+                        write_clean_srt(khmer_srt, subtitles_dir / f"{video_path.stem}_khmer.srt")
                     if original_srt.exists():
                         shutil.copy2(original_srt, subtitles_dir / f"{video_path.stem}_original.srt")
                 except Exception as srt_err:

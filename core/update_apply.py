@@ -20,7 +20,7 @@ import zipfile
 from pathlib import Path
 
 # Never overwritten by an update (user settings, keys, working files)
-PROTECTED_FILES = {".env", "config/user_presets.json", "config/update_state.json", "ui/styles/current_theme.txt"}
+PROTECTED_FILES = {".env", "config/user_presets.json", "config/update_state.json", "ui/styles/current_theme.txt", "config/ui_background.json"}
 PROTECTED_DIRS = ("workspace/", ".git/", "venv/", ".venv/", "__pycache__/")
 
 

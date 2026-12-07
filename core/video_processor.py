@@ -21,6 +21,56 @@ from utils.logger import setup_logger
 
 logger = setup_logger("VideoProcessor")
 
+FONTS_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+SUBTITLE_FONT = "Battambang"   # assets/fonts/Battambang-Bold.ttf (SIL OFL), same look on every PC
+_GENDER_TAG = re.compile(r"^[ \t]*\[(?:ប្រុស|ស្រី|Male|Female)\][ \t]*", re.MULTILINE)
+
+
+def filter_path(p) -> str:
+    """Path written inside an FFmpeg filter argument (forward slashes, escaped drive colon)."""
+    return str(Path(p).resolve()).replace("\\", "/").replace(":", "\\:")
+
+
+def strip_gender_tags(text: str) -> str:
+    return _GENDER_TAG.sub("", text or "")
+
+
+def write_clean_srt(src: Path, dst: Path) -> Path:
+    """Copy of an SRT without the internal [ប្រុស]/[ស្រី] voice tags (they must never be shown)."""
+    try:
+        Path(dst).write_text(strip_gender_tags(Path(src).read_text(encoding="utf-8")), encoding="utf-8")
+        return Path(dst)
+    except Exception as e:
+        logger.warning(f"Could not clean subtitle tags: {e}")
+        return Path(src)
+
+
+def subtitle_style(options: dict, out_w: int, out_h: int, blur_rect: dict = None) -> str:
+    """
+    libass force_style for the Khmer subtitles. Sizes are in libass script units (PlayResY = 288 for
+    SRT), computed from the real frame so text is the same visual size in 16:9 and 9:16.
+    Styles: "outline" (white/yellow text, black outline) or "box" (one soft dark box per subtitle).
+    With a Blur Mask, the subtitle sits in the middle of the blurred band (over the old subtitles).
+    """
+    w, h = (out_w or 1920), (out_h or 1080)
+    size = {"small": 0.82, "medium": 1.0, "large": 1.22}.get(str(options.get("subtitle_size", "medium")), 1.0)
+    portrait = h > w
+    line_px = 0.060 * min(w, h) * size * (1.15 if portrait else 1.0)   # glyph height in pixels
+    fs = max(6.0, line_px * 288.0 / h)
+    if blur_rect:
+        band_mid = (float(blur_rect["y"]) + float(blur_rect["h"]) / 2) * h
+        bottom_px = max(4.0, h - band_mid - line_px * 0.7)
+    else:
+        bottom_px = h * (0.20 if portrait else 0.055)       # above TikTok's caption UI in 9:16
+    margin_v = int(round(bottom_px * 288.0 / h))
+    margin_lr = int(round(0.06 * w * 288.0 / h))
+    color = str(options.get("subtitle_color", "&H00FFFFFF") or "&H00FFFFFF")
+    common = (f"FontName={SUBTITLE_FONT},Bold=1,FontSize={fs:.1f},PrimaryColour={color},Alignment=2,"
+              f"MarginV={margin_v},MarginL={margin_lr},MarginR={margin_lr},WrapStyle=0")
+    if str(options.get("subtitle_style", "outline")) == "box":
+        return common + f",BorderStyle=4,BackColour=&H5A000000,OutlineColour=&H5A000000,Outline={fs * 0.12:.2f},Shadow=0"
+    return common + f",BorderStyle=1,OutlineColour=&H00000000,BackColour=&H96000000,Outline={fs * 0.10:.2f},Shadow={fs * 0.05:.2f}"
+
 
 # ---- Blur Mask geometry (shared with the preview in ui/components/overlay_canvas.py) ----------
 def video_content_rect(aspect_ratio: str, src_w: float, src_h: float, out_w: float, out_h: float) -> tuple:
@@ -260,7 +310,7 @@ class VideoProcessor:
             stages.append(f"{cur}split{bg_in}{fg_in}")
             # Smooth background: blur at 1/4 size (soft, no box artifacts, ~10x cheaper), slightly dimmed
             stages.append(
-                f"{bg_in}scale=216:384:force_original_aspect_ratio=increase:flags=area,crop=216:384,"
+                f"{bg_in}format=gbrp,scale=216:384:force_original_aspect_ratio=increase:flags=area,crop=216:384,"
                 f"gblur=sigma=9:steps=2,scale=1080:1920:flags=bicubic,eq=brightness=-0.06:saturation=1.1{bg_out}"
             )
             stages.append(f"{fg_in}scale=1080:1920:force_original_aspect_ratio=decrease{fg_out}")
@@ -294,7 +344,8 @@ class VideoProcessor:
             stages.append(f"{bm_sub}crop={g['pw']}:{g['ph']}:{g['px']}:{g['py']},split{bm_p1}{bm_p2}")
             # downscale -> gaussian -> upscale: strong, even blur that fully hides text, and cheap
             stages.append(
-                f"{bm_p1}scale={g['sw']}:{g['sh']}:flags=area,gblur=sigma=0.8,"
+                f"{bm_p1}format=gbrp,scale={g['sw']}:{g['sh']}:flags=area,gblur=sigma=0.8,"  # RGB: tiny YUV420 frames turned green
+                
                 f"scale={g['pw']}:{g['ph']}:flags=bicubic,gblur=sigma={g['sigma']:.1f}:steps=2,format=yuva420p{bm_blur}"
             )
             # feathered alpha mask (full range 0..255)
@@ -381,13 +432,16 @@ class VideoProcessor:
             )
             cur = txt_out
 
-        # 5. Burn Khmer Subtitles
+        # 5. Burn Khmer Subtitles (bundled Khmer font, no [ប្រុស]/[ស្រី] tags, size relative to the frame)
         if burn_subs:
-            escaped_srt = str(srt_path.resolve()).replace("\\", "/").replace(":", "\\:")
-            style_color = options.get("subtitle_color", "&H00FFFFFF")
+            burn_srt = write_clean_srt(srt_path, srt_path.with_name(srt_path.stem + "_burn.srt"))
+            escaped_srt = filter_path(burn_srt)
+            style = subtitle_style(options, out_w, out_h, blur_rect if blur_mask else None)
+            fonts_dir = filter_path(FONTS_DIR) if FONTS_DIR.exists() else ""
             sub_out = next_pad("sub")
             stages.append(
-                f"{cur}subtitles='{escaped_srt}':force_style='FontSize=22,PrimaryColour={style_color},OutlineColour=&H00000000,BorderStyle=3,Outline=2,MarginV=30'{sub_out}"
+                f"{cur}subtitles='{escaped_srt}'" + (f":fontsdir='{fonts_dir}'" if fonts_dir else "")
+                + f":force_style='{style}'{sub_out}"
             )
             cur = sub_out
 
