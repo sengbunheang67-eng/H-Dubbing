@@ -11,7 +11,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF, QSizeF, pyqtSignal
 from PyQt6.QtGui import (
     QBrush, QColor, QFont, QFontDatabase, QFontMetricsF, QImage, QPainter, QPainterPath, QPen, QPixmap, QTransform
 )
-from PyQt6.QtWidgets import QGraphicsObject, QGraphicsRectItem, QGraphicsScene, QGraphicsView, QGraphicsSimpleTextItem
+from PyQt6.QtWidgets import QGraphicsObject, QGraphicsRectItem, QGraphicsPixmapItem, QGraphicsScene, QGraphicsView, QGraphicsSimpleTextItem
 from PyQt6.QtMultimediaWidgets import QGraphicsVideoItem
 import time
 
@@ -276,7 +276,7 @@ class BlurOverlay(OverlayItem):
         W, H = c.out_w, c.out_h
         b = self.box()
         key = (c.frame_serial, round(b.x()), round(b.y()), round(b.width()), round(b.height()),
-               round(self.strength, 2), c.flip, c.aspect_mode, W, H)
+               round(self.strength, 2), c.flip, c.flip_keep, c.aspect_mode, W, H)
         if key == self._cache_key:
             return self._cache_pix
         g = blur_geometry({"x": b.x() / W, "y": b.y() / H, "w": b.width() / W, "h": b.height() / H},
@@ -293,6 +293,10 @@ class BlurOverlay(OverlayItem):
         if c.flip:
             p.setTransform(QTransform(-1, 0, 0, 1, W, 0), True)
         p.drawImage(c.video_rect(), frame)
+        if c.flip and c.flip_keep:
+            p.resetTransform()
+            p.translate(-g["px"], -g["py"])
+            c.draw_kept_band(p, frame)
         p.end()
         # 2. strong smooth blur: shrink by the same factor FFmpeg uses, then grow back in two steps
         smooth = Qt.TransformationMode.SmoothTransformation
@@ -447,6 +451,7 @@ class PreviewCanvas(QGraphicsView):
         self.src_w, self.src_h = 1920.0, 1080.0
         self.aspect_mode = "Original"
         self.flip = False
+        self.flip_keep = 0.0       # bottom fraction of the video that stays un-mirrored
         self.out_w, self.out_h = 1920.0, 1080.0
         self.overlays_visible = True
         self._settings = {}
@@ -467,6 +472,11 @@ class PreviewCanvas(QGraphicsView):
         self.video_item.setZValue(0)
         self.video_item.nativeSizeChanged.connect(self._on_native_size)
         self.scene().addItem(self.video_item)
+
+        self.band_item = QGraphicsPixmapItem()
+        self.band_item.setZValue(0.5)
+        self.band_item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+        self.scene().addItem(self.band_item)
 
         self.placeholder = QGraphicsSimpleTextItem("")
         self.placeholder.setBrush(QColor("#64748b"))
@@ -500,7 +510,8 @@ class PreviewCanvas(QGraphicsView):
         # Only needed while the Blur Mask is shown; throttled so playback stays smooth
         # (also kept, more rarely, while hidden, so turning Blur on while paused shows it at once)
         now = time.monotonic()
-        if now - self._last_grab < (0.15 if self.blur_item.isVisible() else 0.8):
+        interval = 0.05 if self.flip and self.flip_keep else (0.15 if self.blur_item.isVisible() else 0.8)
+        if now - self._last_grab < interval:
             return
         self._last_grab = now
         try:
@@ -513,7 +524,35 @@ class PreviewCanvas(QGraphicsView):
             img = img.scaledToWidth(640, Qt.TransformationMode.SmoothTransformation)
         self.last_frame = img
         self.frame_serial += 1
+        self._update_band()
         self.blur_item.update()
+
+    def draw_kept_band(self, painter, frame):
+        """Paints the un-mirrored bottom band of the frame in scene coordinates."""
+        v, k = self.video_rect(), self.flip_keep
+        painter.drawImage(QRectF(v.left(), v.bottom() - v.height() * k, v.width(), v.height() * k),
+                          frame, QRectF(0, frame.height() * (1 - k), frame.width(), frame.height() * k))
+
+    def _update_band(self):
+        frame = self.last_frame
+        if not (self.flip and self.flip_keep and frame is not None):
+            self.band_item.setVisible(False)
+            return
+        v, k = self.video_rect(), self.flip_keep
+        top = int(frame.height() * (1 - k))
+        band = frame.copy(0, top, frame.width(), frame.height() - top)
+        full = QRectF(v.left(), v.bottom() - v.height() * k, v.width(), v.height() * k)
+        shown = full.intersected(QRectF(0, 0, self.out_w, self.out_h))  # crop modes cut the sides
+        sx, sy = band.width() / full.width(), band.height() / full.height()
+        band = band.copy(int((shown.left() - full.left()) * sx), int((shown.top() - full.top()) * sy),
+                         int(shown.width() * sx), int(shown.height() * sy))
+        if band.isNull():
+            self.band_item.setVisible(False)
+            return
+        self.band_item.setPixmap(QPixmap.fromImage(band))
+        self.band_item.setPos(shown.topLeft())
+        self.band_item.setTransform(QTransform.fromScale(shown.width() / band.width(), shown.height() / band.height()))
+        self.band_item.setVisible(True)
 
     def video_rect(self) -> QRectF:
         """Where the video picture is drawn in scene (output) coordinates, before the flip."""
@@ -594,6 +633,8 @@ class PreviewCanvas(QGraphicsView):
         if bool(s.get("effect_flip", False)) != self.flip:
             self.flip = bool(s.get("effect_flip", False))
             self.video_item.setTransform(QTransform(-1, 0, 0, 1, W, 0) if self.flip else QTransform())
+        self.flip_keep = max(0, min(40, int(s.get("flip_keep_sub", 14)))) / 100.0
+        self._update_band()
 
         # Blur mask
         self.blur_item.setVisible(self.overlays_visible and bool(s.get("blur_mask", False)))

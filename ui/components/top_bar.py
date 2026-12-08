@@ -282,6 +282,8 @@ class TopBar(QFrame):
         self.combo_stt = QComboBox()
         self.combo_stt.addItem("🎙️ Local Whisper (0 Token - Free)", "whisper_local")
         self.combo_stt.addItem("☁️ Nisay Transcribe Cloud", "nisay_cloud")
+        self.combo_stt.addItem("⚡ Nisay N3 Transcribe — លឿន (Token ច្រើនជាង)", "nisay_cloud_n3")
+        self.combo_stt.addItem("💎 Gemini 4 STT — យឺត (50,000 Token/ដង)", "nisay_cloud_gemini")
         self.combo_stt.setToolTip("ជម្រើស STT៖ ប្រើ Local Whisper (ឥតគិតថ្លៃ 0 Token) ដើម្បីទុក Token ទាំងអស់សម្រាប់តែការបកប្រែ!")
         form.addWidget(_form_label("STT (សំឡេង→អក្សរ):"), 1, 0)
         form.addWidget(self.combo_stt, 1, 1)
@@ -299,12 +301,17 @@ class TopBar(QFrame):
         form.addWidget(_form_label("ម៉ូដែល Whisper:"), 2, 0)
         form.addWidget(self.combo_whisper, 2, 1)
         self.combo_stt.currentIndexChanged.connect(
-            lambda _i: self.combo_whisper.setEnabled(self.combo_stt.currentData() != "nisay_cloud")
+            lambda _i: self.combo_whisper.setEnabled(self.combo_stt.currentData() == "whisper_local")
         )
 
         self.combo_translator = QComboBox()
-        self.combo_translator.addItem("💎 Nisay: Gemini 3.8 Flash High", "gemini-3.8-flash-high")
-        self.combo_translator.addItem("🌙 Nisay: ChatGPT 5.6 Luna", "gpt-5.6-luna")
+        self.combo_translator.addItem("🌙 Nisay: ChatGPT 5.6 Luna (ណែនាំ)", "gpt-5.6-luna")
+        self.combo_translator.addItem("🪶 Nisay: Claude Haiku 5.5 (លឿន)", "claude-haiku-5-5")
+        self.combo_translator.addItem("✴️ Nisay: Muse Spark", "muse-spark")
+        self.combo_translator.addItem("☀️ Nisay: ChatGPT 5.6 Sol", "gpt-5.6-sol")
+        self.combo_translator.addItem("🌍 Nisay: ChatGPT 5.6 Terra", "gpt-5.6-terra")
+        self.combo_translator.addItem("💎 Nisay: Gemini 4 Hydrogen Translate (យឺត)", "gemini-4-hydrogen-translate")
+        self.combo_translator.addItem("💠 Nisay: Gemini 4 Hydrogen Low (យឺត)", "gemini-4-hydrogen-low")
         self.combo_translator.addItem("✨ Google Gemini 1.5 Pro", "gemini-1.5-pro")
         self.combo_translator.addItem("⚡ Google Gemini 1.5 Flash", "gemini-1.5-flash")
         self.combo_translator.addItem("🌐 Deep Translator", "deep-translator")
@@ -387,7 +394,7 @@ class TopBar(QFrame):
                     idx = combo.findData(val)
                     if idx >= 0:
                         combo.setCurrentIndex(idx)
-            self.combo_whisper.setEnabled(self.combo_stt.currentData() != "nisay_cloud")
+            self.combo_whisper.setEnabled(self.combo_stt.currentData() == "whisper_local")
         finally:
             self._restoring_prefs = False
 

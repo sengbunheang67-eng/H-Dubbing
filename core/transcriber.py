@@ -14,6 +14,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 import numpy as np
+from config.settings import NISAY_STT_MODELS
 from utils.ffmpeg_helper import get_ffmpeg_path
 from utils.logger import setup_logger
 
@@ -131,7 +132,7 @@ class AudioTranscriber:
     ):
         self.model_size = model_size
         self.device = device
-        self.engine = engine  # 'whisper_local' or 'nisay_cloud'
+        self.engine = engine  # 'whisper_local' or a key of NISAY_STT_MODELS
         self.nisay_api_key = nisay_api_key or os.getenv("NISAY_API_KEY", "")
         self.nisay_base_url = nisay_base_url or os.getenv("NISAY_API_BASE", "https://api.nisay.store/v1")
         self.whisper_model = None
@@ -177,10 +178,10 @@ class AudioTranscriber:
         """
         engine_to_use = prefer_engine or self.engine
 
-        if engine_to_use == "nisay_cloud" and self.nisay_api_key:
+        if engine_to_use in NISAY_STT_MODELS and self.nisay_api_key:
             try:
                 logger.info(f"Transcribing via Nisay Cloud STT ({self.nisay_base_url})...")
-                segments = self._transcribe_with_nisay(audio_path)
+                segments = self._transcribe_with_nisay(audio_path, NISAY_STT_MODELS[engine_to_use])
                 if segments:
                     if srt_output_path:
                         self.save_srt(segments, srt_output_path)
@@ -380,7 +381,7 @@ class AudioTranscriber:
             raise box["error"]
         return box.get("result", {})
 
-    def _transcribe_with_nisay(self, audio_path: Path) -> list:
+    def _transcribe_with_nisay(self, audio_path: Path, model: str = "nisay-transcribe") -> list:
         """Nisay Cloud API Transcribe using the single API key"""
         # Convert audio to compact MP3 for fast upload
         mp3_path = audio_path.parent / f"{audio_path.stem}_upload.mp3"
@@ -403,7 +404,7 @@ class AudioTranscriber:
         part1 = (
             f"--{boundary}\r\n"
             f'Content-Disposition: form-data; name="model"\r\n\r\n'
-            f"nisay-transcribe\r\n"
+            f"{model}\r\n"
             f"--{boundary}\r\n"
             f'Content-Disposition: form-data; name="response_format"\r\n\r\n'
             f"verbose_json\r\n"
@@ -423,7 +424,7 @@ class AudioTranscriber:
         }
 
         req = urllib.request.Request(endpoint, data=body, headers=headers)
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=300) as resp:  # Gemini STT needs ~1 min even for short clips
             data = json.loads(resp.read().decode("utf-8"))
 
         raw_segments = data.get("segments", [])

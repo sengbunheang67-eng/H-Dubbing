@@ -14,7 +14,7 @@ except Exception:
     pass
 
 APP_NAME = "H Dubbing"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3"
 APP_AUTHOR = "សេង ប៊ុនហៀង"           # creator of the app
 APP_AUTHOR_LATIN = "Seng Bunheang"
 

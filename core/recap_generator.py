@@ -10,7 +10,7 @@ import os
 import json
 import urllib.request
 from pathlib import Path
-from config.settings import NISAY_API_KEY, NISAY_API_BASE
+from config.settings import NISAY_API_KEY, NISAY_API_BASE, NISAY_DEFAULT_MODEL, resolve_nisay_model
 from utils.logger import setup_logger
 
 logger = setup_logger("RecapGenerator")
@@ -20,11 +20,11 @@ class StoryRecapGenerator:
         self, 
         api_key: str = None, 
         base_url: str = None, 
-        model_name: str = "gemini-3.8-flash-high"
+        model_name: str = NISAY_DEFAULT_MODEL
     ):
         self.api_key = api_key or os.getenv("NISAY_API_KEY", "") or NISAY_API_KEY
         self.base_url = base_url or os.getenv("NISAY_API_BASE", "") or NISAY_API_BASE
-        self.model_name = model_name
+        self.model_name = resolve_nisay_model(model_name)
 
     def generate_recap(
         self, 

@@ -12,7 +12,7 @@ Layout (top to bottom):
 """
 from pathlib import Path
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+    QSpinBox, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QSlider, QCheckBox, QFrame, QScrollArea,
     QButtonGroup, QTabWidget, QComboBox, QLineEdit, QListWidget,
     QFileDialog, QSizePolicy
@@ -779,6 +779,14 @@ class ControlPanel(QFrame):
         for chk in (self.inline_check_fx_flip, self.inline_check_fx_zoom, self.inline_check_fx_color, self.inline_check_fx_vignette):
             chk.toggled.connect(self._on_inline_changed)
             fxl.addWidget(chk)
+        self.inline_spin_flip_keep = QSpinBox()
+        self.inline_spin_flip_keep.setRange(0, 40)
+        self.inline_spin_flip_keep.setValue(14)
+        self.inline_spin_flip_keep.setPrefix("អក្សរដើមខាងក្រោមមិនត្រឡប់៖ ")
+        self.inline_spin_flip_keep.setSuffix("%")
+        self.inline_spin_flip_keep.setToolTip("កម្ពស់បន្ទះខាងក្រោមដែលមិនត្រូវ Flip (0 = ត្រឡប់ទាំងអស់)")
+        self.inline_spin_flip_keep.valueChanged.connect(self._on_inline_changed)
+        fxl.insertWidget(1, self.inline_spin_flip_keep)
         self._pages["Effect"] = p_fx
 
         # Page 8: Output & AI Thumbnail
@@ -1030,6 +1038,7 @@ class ControlPanel(QFrame):
             "speaker_memory": self.inline_check_spk_group.isChecked() and self.inline_check_spk_memory.isChecked(),
             "multi_logos": list(self.multi_logos),
             "effect_flip": self.inline_check_fx_flip.isChecked(),
+            "flip_keep_sub": self.inline_spin_flip_keep.value(),
             "effect_zoom": self.inline_check_fx_zoom.isChecked(),
             "effect_color": self.inline_check_fx_color.isChecked(),
             "effect_vignette": self.inline_check_fx_vignette.isChecked(),
@@ -1103,6 +1112,7 @@ class ControlPanel(QFrame):
             self._refresh_logo_list()
 
             self.inline_check_fx_flip.setChecked(bool(presets.get("effect_flip", False)))
+            self.inline_spin_flip_keep.setValue(int(presets.get("flip_keep_sub", 14)))
             self.inline_check_fx_zoom.setChecked(bool(presets.get("effect_zoom", False)))
             self.inline_check_fx_color.setChecked(bool(presets.get("effect_color", False)))
             self.inline_check_fx_vignette.setChecked(bool(presets.get("effect_vignette", False)))

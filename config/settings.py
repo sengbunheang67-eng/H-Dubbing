@@ -50,6 +50,31 @@ NISAY_API_BASE = os.getenv("NISAY_API_BASE", "https://api.nisay.store/v1")
 # Keys come only from .env / the API Key dialog — never ship a real key in source code
 NISAY_API_KEY = os.getenv("NISAY_API_KEY", "")
 
+# Translation models offered by Nisay (GET /v1/models). Order = fallback order.
+NISAY_TRANSLATION_MODELS = (
+    "gpt-5.6-luna",
+    "claude-haiku-5-5",
+    "muse-spark",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gemini-4-hydrogen-translate",
+    "gemini-4-hydrogen-low",
+)
+NISAY_DEFAULT_MODEL = NISAY_TRANSLATION_MODELS[0]
+
+# STT engine id (saved in presets) -> Nisay transcription model
+NISAY_STT_MODELS = {
+    "nisay_cloud": "nisay-transcribe",
+    "nisay_cloud_n3": "nisay-n3-transcriber",
+    "nisay_cloud_gemini": "gemini-4-hydrogen-stt",
+}
+
+
+def resolve_nisay_model(name: str) -> str:
+    """Removed or non-Nisay model names (old presets / .env) fall back to the default."""
+    return name if name in NISAY_TRANSLATION_MODELS else NISAY_DEFAULT_MODEL
+
+
 # Google Gemini API
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
@@ -62,7 +87,7 @@ KHMER_VOICES = {
 
 DEFAULT_VOICE = os.getenv("DEFAULT_TTS_VOICE", "auto_detect")
 DEFAULT_TARGET_LANG = os.getenv("DEFAULT_TARGET_LANG", "km")
-DEFAULT_MODEL = os.getenv("DEFAULT_TRANSLATION_MODEL", "gemini-3.8-flash-high")
+DEFAULT_MODEL = os.getenv("DEFAULT_TRANSLATION_MODEL", NISAY_DEFAULT_MODEL)
 
 def get_nisay_api_key() -> str:
     return os.getenv("NISAY_API_KEY", "")
@@ -142,6 +167,7 @@ DEFAULT_USER_PRESETS = {
     "thumbnail_tag": "🔥 រឿងពេញ HD",
     "multi_logos": [],
     "effect_flip": False,
+    "flip_keep_sub": 14,   # % of height at the bottom left un-mirrored, so burned-in subtitles stay readable
     "effect_zoom": False,
     "effect_color": False,
     "effect_vignette": False,
@@ -152,7 +178,7 @@ DEFAULT_USER_PRESETS = {
     "merge_all_episodes": False,
     "use_demucs": True,
     "stt_engine": "whisper_local",
-    "translator_model": "gemini-3.8-flash-high",
+    "translator_model": NISAY_DEFAULT_MODEL,
     "tts_voice": DEFAULT_VOICE,
     "recap_mode": False,
 }

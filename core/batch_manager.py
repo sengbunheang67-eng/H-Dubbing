@@ -26,7 +26,7 @@ from core.recap_generator import StoryRecapGenerator
 from core.thumbnail_generator import ThumbnailGenerator
 from core.voice_gender_detector import VoiceGenderDetector
 from core import speaker_cluster
-from config.settings import TEMP_DIR
+from config.settings import TEMP_DIR, NISAY_STT_MODELS, NISAY_DEFAULT_MODEL
 from utils.logger import setup_logger
 
 logger = setup_logger("BatchManager")
@@ -38,7 +38,7 @@ class VideoJobContext:
     video_path: Path
     file_name: str
     tts_voice: str = "auto_detect"
-    gemini_model: str = "gemini-3.8-flash-high"
+    gemini_model: str = NISAY_DEFAULT_MODEL
     whisper_model: str = "base"
     auto_merge: bool = True
     post_processing: dict = field(default_factory=dict)
@@ -229,7 +229,7 @@ def _run_ai_stage(ctx: VideoJobContext, signals: VideoTaskSignals, log_fn) -> bo
     # 2. Transcribe (22% -> 35%)
     if ctx.is_cancelled:
         return False
-    stt_title = "Nisay Cloud STT" if ctx.stt_engine == "nisay_cloud" else f"Local Whisper {ctx.whisper_model}"
+    stt_title = "Nisay Cloud STT" if ctx.stt_engine in NISAY_STT_MODELS else f"Local Whisper {ctx.whisper_model}"
     signals.step_changed.emit(ctx.file_name, 2, f"[AI] បម្លែងសំឡេង ({stt_title})...")
     signals.progress_updated.emit(ctx.file_name, 20, f"ជំហាន ២៖ កំពុងបម្លែងសំឡេង ({stt_title})...")
     log_fn(f"ជំហានទី ២ [AI Stage]៖ កំពុងបម្លែងសំឡេង ({stt_title})...")
@@ -783,7 +783,7 @@ class BatchDubbingManager(QObject):
         self, 
         video_paths: list, 
         tts_voice: str = "km-KH-PisethNeural",
-        gemini_model: str = "gemini-3.8-flash-high",
+        gemini_model: str = NISAY_DEFAULT_MODEL,
         whisper_model: str = "base",
         auto_merge: bool = True,
         post_processing: dict = None,
@@ -815,7 +815,7 @@ class BatchDubbingManager(QObject):
         self.render_pool.setMaxThreadCount(self.render_concurrency)
         _set_demucs_gate(self.render_concurrency)
 
-        stt_mode_str = "Nisay Cloud (Key/Token)" if stt_engine == "nisay_cloud" else "Local Whisper (0 Token - Free)"
+        stt_mode_str = "Nisay Cloud (Key/Token)" if stt_engine in NISAY_STT_MODELS else "Local Whisper (0 Token - Free)"
         if self.split_pipeline:
             logger.info(
                 f"Starting Split Pipeline batch: {self.total_videos} videos "

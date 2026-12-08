@@ -13,14 +13,16 @@ import time
 import urllib.request
 import urllib.error
 from pathlib import Path
-from config.settings import NISAY_API_KEY, NISAY_API_BASE, GEMINI_API_KEY
+from config.settings import (
+    NISAY_API_KEY, NISAY_API_BASE, GEMINI_API_KEY,
+    NISAY_TRANSLATION_MODELS, NISAY_DEFAULT_MODEL, resolve_nisay_model,
+)
 from utils.logger import setup_logger
 
 logger = setup_logger("ContentTranslator")
 
 BROWSER_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
 
-NISAY_MODELS = ("gemini-3.8-flash-high", "gpt-5.6-luna")
 NISAY_RETRY_WAITS = (0, 10, 30, 60)   # seconds before each round over all models
 
 
@@ -28,14 +30,14 @@ class ContentTranslator:
     def __init__(
         self, 
         api_key: str = None, 
-        model_name: str = "gemini-3.8-flash-high",
+        model_name: str = NISAY_DEFAULT_MODEL,
         api_base: str = None
     ):
         self.nisay_key = os.getenv("NISAY_API_KEY", "") or NISAY_API_KEY
         self.nisay_base = api_base or os.getenv("NISAY_API_BASE", "") or NISAY_API_BASE
         self.gemini_key = os.getenv("GEMINI_API_KEY", "") or GEMINI_API_KEY
         self.api_key = api_key or self.nisay_key or self.gemini_key
-        self.model_name = model_name or "gemini-3.8-flash-high"
+        self.model_name = model_name or NISAY_DEFAULT_MODEL
 
     @staticmethod
     def is_khmer_text(text: str) -> bool:
@@ -66,7 +68,7 @@ class ContentTranslator:
         self.last_khmer_ratio = 0.0
 
         # 1. Try Nisay Store API Gateway
-        if (self.api_key and ("nisay-" in self.api_key or "api.nisay.store" in self.nisay_base)) or self.model_name in ["gemini-3.8-flash-high", "gpt-5.6-luna"]:
+        if (self.api_key and ("nisay-" in self.api_key or "api.nisay.store" in self.nisay_base)) or self.model_name in NISAY_TRANSLATION_MODELS:
             try:
                 translated_segments = self._translate_with_nisay(segments, target_lang)
                 # Verify that it produced real Khmer text
@@ -248,9 +250,9 @@ class ContentTranslator:
     def _request_nisay_with_retry(self, endpoint, headers, payload, active_key) -> str:
         """
         "503 model temporarily unavailable" used to give up after ~30 s and leave the episode in Chinese.
-        Try the chosen model, then the other Nisay model, then wait and go round again.
+        Try the chosen model, then the other Nisay models, then wait and go round again.
         """
-        models = [payload["model"]] + [m for m in NISAY_MODELS if m != payload["model"]]
+        models = [payload["model"]] + [m for m in NISAY_TRANSLATION_MODELS if m != payload["model"]]
         last_error = RuntimeError("Nisay returned an empty answer")
         for round_no, wait in enumerate(NISAY_RETRY_WAITS):
             if wait:
@@ -259,10 +261,13 @@ class ContentTranslator:
             for model in models:
                 try:
                     text = self._request_nisay_once(endpoint, headers, dict(payload, model=model), active_key)
-                    if text:
+                    # a refusal or chatty answer is not a translation: ask the next model
+                    if text and any(self.is_khmer_text(s["text"]) for s in self._parse_srt(text)):
                         if model != payload["model"]:
                             logger.warning(f"{payload['model']} unavailable: translated with {model} instead")
                         return text
+                    last_error = RuntimeError(f"Nisay {model} returned no Khmer subtitles")
+                    logger.warning(str(last_error))
                 except Exception as e:
                     last_error = e
                     code = getattr(e, "status_code", None) or getattr(e, "code", None)
@@ -278,9 +283,7 @@ class ContentTranslator:
         endpoint = f"{self.nisay_base.rstrip('/')}/chat/completions"
         active_key = self.nisay_key if self.nisay_key.startswith("nisay-") else self.api_key
 
-        model = self.model_name
-        if model not in ["gemini-3.8-flash-high", "gpt-5.6-luna"]:
-            model = "gemini-3.8-flash-high"
+        model = resolve_nisay_model(self.model_name)
 
         headers = {
             "Authorization": f"Bearer {active_key}",

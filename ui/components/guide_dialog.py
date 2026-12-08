@@ -59,7 +59,7 @@ class GuideDialog(QDialog):
                 "២. ជ្រើសរើសម៉ូឌែល AI & សំឡេងខ្មែរ (Top Bar)",
                 "#38bdf8",
                 "• STT: ជ្រើសរើស Local Whisper (0 Token - ឥតគិតថ្លៃ) ដើម្បីទុក Token សម្រាប់តែការបកប្រែ។\n"
-                "• Translate: ជ្រើស Nisay Gemini 3.8 Flash High ឬ ChatGPT 5.6 Luna។\n"
+                "• Translate: ជ្រើស Nisay ChatGPT 5.6 Luna (ណែនាំ) ឬ Claude Haiku 5.5។\n"
                 "• Voice: ជ្រើស Auto Multi-Voice ដើម្បីឱ្យ AI ប្ដូរសំឡេងតួអង្គ ប្រុស (Piseth) / ស្រី (Sreymom) ស្វ័យប្រវត្តិ។"
             ),
             (

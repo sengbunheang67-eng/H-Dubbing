@@ -271,7 +271,7 @@ class MainWindow(QMainWindow):
 
         self.post_processing_settings["stt_engine"] = self.top_bar.combo_stt.currentData() or "whisper_local"
         self.post_processing_settings["whisper_model"] = self.top_bar.combo_whisper.currentData() or "turbo"
-        self.post_processing_settings["translator_model"] = self.top_bar.combo_translator.currentData() or "gemini-3.8-flash-high"
+        self.post_processing_settings["translator_model"] = self.top_bar.combo_translator.currentData() or "gpt-5.6-luna"
         self.post_processing_settings["tts_voice"] = self.top_bar.combo_tts.currentData() or DEFAULT_VOICE
         self.post_processing_settings["recap_mode"] = self.top_bar.btn_recap.isChecked()
 
@@ -397,7 +397,7 @@ class MainWindow(QMainWindow):
             return
 
         # Read selected options from UI
-        selected_model = self.top_bar.combo_translator.currentData() or "gemini-3.8-flash-high"
+        selected_model = self.top_bar.combo_translator.currentData() or "gpt-5.6-luna"
         stt_engine = self.top_bar.combo_stt.currentData() or "whisper_local"
         whisper_model = self.top_bar.combo_whisper.currentData() or "turbo"
         is_recap_mode = self.top_bar.btn_recap.isChecked()

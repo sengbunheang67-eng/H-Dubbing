@@ -287,7 +287,19 @@ class VideoProcessor:
 
         # 1. Anti-Copyright Effects BEFORE framing/overlays (or on base video)
         simple_fx = []
-        if effect_flip:
+        keep = max(0, min(40, int(options.get("flip_keep_sub", 14)))) / 100.0 if effect_flip else 0
+        if keep:
+            # Mirror only the picture above the bottom band, so the video's own subtitles stay
+            # readable. crop + vstack costs almost nothing compared with blending a masked overlay.
+            top_in, band_in = next_pad("fl_t"), next_pad("fl_s")
+            top, band, out_pad = next_pad("fl_f"), next_pad("fl_b"), next_pad("fl")
+            band_h = f"trunc(ih*{keep:.2f}/2)*2"
+            stages.append(f"{cur}split{top_in}{band_in}")
+            stages.append(f"{top_in}crop=iw:ih-{band_h}:0:0,hflip{top}")
+            stages.append(f"{band_in}crop=iw:{band_h}:0:ih-oh{band}")
+            stages.append(f"{top}{band}vstack{out_pad}")
+            cur = out_pad
+        elif effect_flip:
             simple_fx.append("hflip")
         if effect_zoom:
             simple_fx.append("scale=trunc(iw*1.06/2)*2:trunc(ih*1.06/2)*2,crop=trunc(iw/1.06/2)*2:trunc(ih/1.06/2)*2")
