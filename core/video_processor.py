@@ -153,7 +153,7 @@ class VideoProcessor:
         """Returns duration of audio/video in seconds using ffprobe/ffmpeg"""
         cmd = [self.ffmpeg_bin, "-i", str(media_path)]
         result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        for line in result.stderr.splitlines():
+        for line in (result.stderr or "").splitlines():
             if "Duration:" in line:
                 try:
                     time_str = line.split("Duration:")[1].split(",")[0].strip()
@@ -235,14 +235,6 @@ class VideoProcessor:
         If no video processing is needed, returns ("", "0:v:0", []).
         """
         aspect_ratio = options.get("aspect_ratio", "Original")
-        blur_mask = bool(options.get("blur_mask", False))
-        watermark_text = str(options.get("watermark_text", "")).strip()
-        burn_subs = bool(options.get("burn_subtitles", False)) and srt_path and srt_path.exists()
-
-        effect_flip = bool(options.get("effect_flip", False))
-        effect_zoom = bool(options.get("effect_zoom", False))
-        effect_color = bool(options.get("effect_color", False))
-        effect_vignette = bool(options.get("effect_vignette", False))
 
         valid_logos = []
         for lg in options.get("multi_logos", []) or []:
@@ -252,13 +244,6 @@ class VideoProcessor:
 
         has_any_filter = any([
             aspect_ratio != "Original",
-            blur_mask,
-            bool(watermark_text),
-            burn_subs,
-            effect_flip,
-            effect_zoom,
-            effect_color,
-            effect_vignette,
             len(valid_logos) > 0,
         ])
         if not has_any_filter:
@@ -284,33 +269,6 @@ class VideoProcessor:
         pts_pad = next_pad("pts")
         stages.append(f"{cur}setpts=PTS-STARTPTS{pts_pad}")
         cur = pts_pad
-
-        # 1. Anti-Copyright Effects BEFORE framing/overlays (or on base video)
-        simple_fx = []
-        keep = max(0, min(40, int(options.get("flip_keep_sub", 14)))) / 100.0 if effect_flip else 0
-        if keep:
-            # Mirror only the picture above the bottom band, so the video's own subtitles stay
-            # readable. crop + vstack costs almost nothing compared with blending a masked overlay.
-            top_in, band_in = next_pad("fl_t"), next_pad("fl_s")
-            top, band, out_pad = next_pad("fl_f"), next_pad("fl_b"), next_pad("fl")
-            band_h = f"trunc(ih*{keep:.2f}/2)*2"
-            stages.append(f"{cur}split{top_in}{band_in}")
-            stages.append(f"{top_in}crop=iw:ih-{band_h}:0:0,hflip{top}")
-            stages.append(f"{band_in}crop=iw:{band_h}:0:ih-oh{band}")
-            stages.append(f"{top}{band}vstack{out_pad}")
-            cur = out_pad
-        elif effect_flip:
-            simple_fx.append("hflip")
-        if effect_zoom:
-            simple_fx.append("scale=trunc(iw*1.06/2)*2:trunc(ih*1.06/2)*2,crop=trunc(iw/1.06/2)*2:trunc(ih/1.06/2)*2")
-        if effect_color:
-            simple_fx.append("eq=contrast=1.06:saturation=1.14:brightness=0.02")
-        if effect_vignette:
-            simple_fx.append("vignette=PI/5")
-        if simple_fx:
-            out_pad = next_pad("fx")
-            stages.append(f"{cur}{','.join(simple_fx)}{out_pad}")
-            cur = out_pad
 
         # 2. Aspect Ratio
         if aspect_ratio == "9:16_blur_bg":
@@ -340,122 +298,6 @@ class VideoProcessor:
             out_pad = next_pad("ar")
             stages.append(f"{cur}scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2{out_pad}")
             cur = out_pad
-
-        # 3. Blur Mask (hide old subtitles / bottom logos)
-        #    Smooth gaussian "frosted" blur with soft (feathered) edges instead of a hard-edged box.
-        blur_rect = options.get("blur_rect") if blur_mask else None
-        if blur_mask and not blur_rect and out_w and out_h:
-            blur_rect = default_blur_rect(aspect_ratio, src_w, src_h, options.get("blur_height", 0.18))
-        if blur_mask and blur_rect and out_w and out_h:
-            g = blur_geometry(blur_rect, out_w, out_h, options.get("blur_strength", 0.7))
-            bm_base, bm_sub = next_pad("bm_b"), next_pad("bm_s")
-            bm_p1, bm_p2 = next_pad("bm_p"), next_pad("bm_q")
-            bm_blur, bm_mask = next_pad("bm_bl"), next_pad("bm_m")
-            bm_area, bm_out = next_pad("bm_a"), next_pad("bm")
-            stages.append(f"{cur}split{bm_base}{bm_sub}")
-            stages.append(f"{bm_sub}crop={g['pw']}:{g['ph']}:{g['px']}:{g['py']},split{bm_p1}{bm_p2}")
-            # downscale -> gaussian -> upscale: strong, even blur that fully hides text, and cheap
-            stages.append(
-                f"{bm_p1}format=gbrp,scale={g['sw']}:{g['sh']}:flags=area,gblur=sigma=0.8,"  # RGB: tiny YUV420 frames turned green
-                
-                f"scale={g['pw']}:{g['ph']}:flags=bicubic,gblur=sigma={g['sigma']:.1f}:steps=2,format=yuva420p{bm_blur}"
-            )
-            # feathered alpha mask (full range 0..255)
-            stages.append(
-                f"{bm_p2}format=gray,drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill,"
-                f"drawbox=x={g['mx']}:y={g['my']}:w={g['mw']}:h={g['mh']}:color=white:t=fill,"
-                f"gblur=sigma={g['msigma']:.1f},lut=c0='clip((val-16)*255/219\\,0\\,255)'{bm_mask}"
-            )
-            stages.append(f"{bm_blur}{bm_mask}alphamerge{bm_area}")
-            stages.append(f"{bm_base}{bm_area}overlay={g['px']}:{g['py']}{bm_out}")
-            cur = bm_out
-        elif blur_mask:
-            # Frame size unknown (could not probe the video): classic bottom band
-            blur_height = max(0.05, min(0.45, float(options.get("blur_height", 0.18))))
-            blur_y = 1.0 - blur_height
-            bm_base = next_pad("bm_b")
-            bm_sub = next_pad("bm_s")
-            bm_area = next_pad("bm_a")
-            bm_out = next_pad("bm")
-            stages.append(f"{cur}split{bm_base}{bm_sub}")
-            stages.append(
-                f"{bm_sub}crop=iw:trunc(ih*{blur_height:.2f}/2)*2:0:trunc(ih*{blur_y:.2f}/2)*2,"
-                f"gblur=sigma=22:steps=3{bm_area}"
-            )
-            stages.append(f"{bm_base}{bm_area}overlay=0:H*{blur_y:.2f}{bm_out}")
-            cur = bm_out
-
-        # 4. Text Watermark (supports custom Font, Style, Color, Size & Position)
-        if watermark_text:
-            pos = options.get("watermark_pos", "top_right")
-            font_size = max(10, min(220, int(options.get("watermark_size", 24))))
-            wm_layout = options.get("watermark_layout") if pos == "custom" else None
-            if wm_layout and out_h:
-                font_size = max(6, int(round(float(wm_layout["size"]) * out_h)))
-            wm_font = str(options.get("watermark_font", "") or "").strip()
-            wm_style = str(options.get("watermark_style", "glass_box") or "glass_box")
-            wm_color = str(options.get("watermark_color", "white") or "white")
-
-            # Auto-pick an installed Khmer font if text contains Khmer script and no font chosen
-            if not wm_font and any("\u1780" <= ch <= "\u17ff" for ch in watermark_text):
-                windir_fonts = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-                for cand in ("Battambang-Bold.ttf", "Moul.ttf", "NotoSansKhmer-Bold.ttf", "KhmerOSBattambang-Bold.ttf"):
-                    if (windir_fonts / cand).exists():
-                        wm_font = str(windir_fonts / cand)
-                        break
-
-            coord_map = {
-                "top_right": "x=w-tw-25:y=25",
-                "top_left": "x=25:y=25",
-                "bottom_right": "x=w-tw-25:y=h-th-25",
-                "bottom_left": "x=25:y=h-th-25",
-                "center_top": "x=(w-tw)/2:y=25",
-                "moving": "x='(w-tw)/2 + (w-tw)*0.35*sin(t*0.5)':y='25 + (h-th)*0.08*(1+cos(t*0.7))'",
-            }
-            coords = coord_map.get(pos, "x=w-tw-25:y=25")
-            if wm_layout and out_w and out_h:
-                coords = f"x={int(round(float(wm_layout['x']) * out_w))}:y={int(round(float(wm_layout['y']) * out_h))}"
-            safe_text = watermark_text.replace("'", "").replace(":", "")
-
-            font_part = ""
-            if wm_font and Path(wm_font).exists():
-                escaped_font = str(Path(wm_font).resolve()).replace("\\", "/").replace(":", "\\:")
-                font_part = f"fontfile='{escaped_font}':text_shaping=1:"
-
-            # Style mapping
-            if wm_style == "outline_shadow":
-                style_part = f"fontcolor={wm_color}@0.95:borderw=3:bordercolor=black@0.95:shadowx=2:shadowy=2:shadowcolor=black@0.85"
-            elif wm_style == "neon_glow":
-                style_part = f"fontcolor={wm_color}@0.98:borderw=4:bordercolor=#6366f1@0.85:shadowx=0:shadowy=0:shadowcolor=#ec4899@0.90"
-            elif wm_style == "cinema_gold":
-                gold_col = "#fde047" if wm_color == "white" else wm_color
-                style_part = f"fontcolor={gold_col}@0.98:borderw=3:bordercolor=black@0.95:shadowx=3:shadowy=3:shadowcolor=#78350f@0.90"
-            elif wm_style == "red_badge":
-                style_part = f"fontcolor={wm_color}@0.98:box=1:boxcolor=#dc2626@0.88:boxborderw=8:shadowx=1:shadowy=1:shadowcolor=black@0.5"
-            elif wm_style == "clean_shadow":
-                style_part = f"fontcolor={wm_color}@0.90:shadowx=2:shadowy=2:shadowcolor=black@0.80"
-            else:
-                # Default: glass_box
-                style_part = f"fontcolor={wm_color}@0.92:box=1:boxcolor=black@0.48:boxborderw=8:shadowx=1:shadowy=1:shadowcolor=black@0.4"
-
-            txt_out = next_pad("txt")
-            stages.append(
-                f"{cur}drawtext={font_part}text='{safe_text}':fontsize={font_size}:{style_part}:{coords}{txt_out}"
-            )
-            cur = txt_out
-
-        # 5. Burn Khmer Subtitles (bundled Khmer font, no [ប្រុស]/[ស្រី] tags, size relative to the frame)
-        if burn_subs:
-            burn_srt = write_clean_srt(srt_path, srt_path.with_name(srt_path.stem + "_burn.srt"))
-            escaped_srt = filter_path(burn_srt)
-            style = subtitle_style(options, out_w, out_h, blur_rect if blur_mask else None)
-            fonts_dir = filter_path(FONTS_DIR) if FONTS_DIR.exists() else ""
-            sub_out = next_pad("sub")
-            stages.append(
-                f"{cur}subtitles='{escaped_srt}'" + (f":fontsdir='{fonts_dir}'" if fonts_dir else "")
-                + f":force_style='{style}'{sub_out}"
-            )
-            cur = sub_out
 
         # 6. Multi Logo PNG Overlays (input 0=video, input 1=audio, input 2+=logos)
         logo_paths = []

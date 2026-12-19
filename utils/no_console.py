@@ -28,6 +28,12 @@ if sys.platform == "win32" and not getattr(subprocess.Popen, "_h_no_console", Fa
             # ffmpeg / Demucs / voice-prints yield to what the user is doing: the PC stays responsive
             flags |= BELOW_NORMAL_PRIORITY_CLASS
         kwargs["creationflags"] = flags
+        # Text mode used the Windows code page (cp1252 on many PCs). FFmpeg prints UTF-8 file names and
+        # titles, so reading failed in a background thread and result.stderr became None
+        # ("'NoneType' object has no attribute 'splitlines'"). Always read UTF-8 and never fail on a byte.
+        if (kwargs.get("text") or kwargs.get("universal_newlines")) and not kwargs.get("encoding"):
+            kwargs["encoding"] = "utf-8"
+            kwargs.setdefault("errors", "replace")
         _orig_init(self, *args, **kwargs)
 
     subprocess.Popen.__init__ = _init

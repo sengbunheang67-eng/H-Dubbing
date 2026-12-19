@@ -50,24 +50,12 @@ NISAY_API_BASE = os.getenv("NISAY_API_BASE", "https://api.nisay.store/v1")
 # Keys come only from .env / the API Key dialog — never ship a real key in source code
 NISAY_API_KEY = os.getenv("NISAY_API_KEY", "")
 
-# Translation models offered by Nisay (GET /v1/models). Order = fallback order.
-NISAY_TRANSLATION_MODELS = (
-    "gpt-5.6-luna",
-    "claude-haiku-5-5",
-    "muse-spark",
-    "gpt-5.6-sol",
-    "gpt-5.6-terra",
-    "gemini-4-hydrogen-translate",
-    "gemini-4-hydrogen-low",
-)
+# The only Nisay models the app uses (POST /v1/chat/completions and /v1/audio/transcriptions).
+NISAY_TRANSLATION_MODELS = ("gpt-5.6-luna",)
 NISAY_DEFAULT_MODEL = NISAY_TRANSLATION_MODELS[0]
 
 # STT engine id (saved in presets) -> Nisay transcription model
-NISAY_STT_MODELS = {
-    "nisay_cloud": "nisay-transcribe",
-    "nisay_cloud_n3": "nisay-n3-transcriber",
-    "nisay_cloud_gemini": "gemini-4-hydrogen-stt",
-}
+NISAY_STT_MODELS = {"nisay_cloud": "nisay-transcribe"}
 
 
 def resolve_nisay_model(name: str) -> str:
@@ -151,13 +139,13 @@ DEFAULT_USER_PRESETS = {
     "aspect_ratio": "Original",         # "Original" | "9:16_blur_bg" | "9:16_crop" | "16:9" | "1:1"
     "blur_mask": False,
     "blur_height": 0.18,
-    "watermark_text": "@HDubbing",
+    "watermark_text": "",
     "watermark_pos": "top_right",
     "watermark_size": 24,
     "watermark_font": "",
     "watermark_style": "glass_box",
     "watermark_color": "white",
-    "burn_subtitles": True,
+    "burn_subtitles": False,
     "subtitle_color": "&H00FFFFFF",
     "bgm_volume": 0.30,
     "vocal_volume": 1.50,
@@ -167,7 +155,6 @@ DEFAULT_USER_PRESETS = {
     "thumbnail_tag": "🔥 រឿងពេញ HD",
     "multi_logos": [],
     "effect_flip": False,
-    "flip_keep_sub": 14,   # % of height at the bottom left un-mirrored, so burned-in subtitles stay readable
     "effect_zoom": False,
     "effect_color": False,
     "effect_vignette": False,
@@ -187,22 +174,22 @@ ONE_CLICK_PRESETS = {
     "TikTok": {
         "preset_profile": "TikTok",
         "aspect_ratio": "9:16_blur_bg",
-        "blur_mask": True,
-        "burn_subtitles": True,
+        "blur_mask": False,
+        "burn_subtitles": False,
         "thumbnail_tag": "📱 TIKTOK RECAP",
     },
     "YouTube": {
         "preset_profile": "YouTube",
         "aspect_ratio": "16:9",
         "blur_mask": False,
-        "burn_subtitles": True,
+        "burn_subtitles": False,
         "thumbnail_tag": "🔥 រឿងពេញ HD",
     },
     "Original": {
         "preset_profile": "Original",
         "aspect_ratio": "Original",
         "blur_mask": False,
-        "burn_subtitles": True,
+        "burn_subtitles": False,
         "thumbnail_tag": "🔥 រឿងពេញ HD",
     },
 }

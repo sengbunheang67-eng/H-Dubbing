@@ -282,8 +282,6 @@ class TopBar(QFrame):
         self.combo_stt = QComboBox()
         self.combo_stt.addItem("🎙️ Local Whisper (0 Token - Free)", "whisper_local")
         self.combo_stt.addItem("☁️ Nisay Transcribe Cloud", "nisay_cloud")
-        self.combo_stt.addItem("⚡ Nisay N3 Transcribe — លឿន (Token ច្រើនជាង)", "nisay_cloud_n3")
-        self.combo_stt.addItem("💎 Gemini 4 STT — យឺត (50,000 Token/ដង)", "nisay_cloud_gemini")
         self.combo_stt.setToolTip("ជម្រើស STT៖ ប្រើ Local Whisper (ឥតគិតថ្លៃ 0 Token) ដើម្បីទុក Token ទាំងអស់សម្រាប់តែការបកប្រែ!")
         form.addWidget(_form_label("STT (សំឡេង→អក្សរ):"), 1, 0)
         form.addWidget(self.combo_stt, 1, 1)
@@ -305,15 +303,7 @@ class TopBar(QFrame):
         )
 
         self.combo_translator = QComboBox()
-        self.combo_translator.addItem("🌙 Nisay: ChatGPT 5.6 Luna (ណែនាំ)", "gpt-5.6-luna")
-        self.combo_translator.addItem("🪶 Nisay: Claude Haiku 5.5 (លឿន)", "claude-haiku-5-5")
-        self.combo_translator.addItem("✴️ Nisay: Muse Spark", "muse-spark")
-        self.combo_translator.addItem("☀️ Nisay: ChatGPT 5.6 Sol", "gpt-5.6-sol")
-        self.combo_translator.addItem("🌍 Nisay: ChatGPT 5.6 Terra", "gpt-5.6-terra")
-        self.combo_translator.addItem("💎 Nisay: Gemini 4 Hydrogen Translate (យឺត)", "gemini-4-hydrogen-translate")
-        self.combo_translator.addItem("💠 Nisay: Gemini 4 Hydrogen Low (យឺត)", "gemini-4-hydrogen-low")
-        self.combo_translator.addItem("✨ Google Gemini 1.5 Pro", "gemini-1.5-pro")
-        self.combo_translator.addItem("⚡ Google Gemini 1.5 Flash", "gemini-1.5-flash")
+        self.combo_translator.addItem("🌙 Nisay: ChatGPT 5.6 Luna", "gpt-5.6-luna")
         self.combo_translator.addItem("🌐 Deep Translator", "deep-translator")
         form.addWidget(_form_label("AI បកប្រែ:"), 3, 0)
         form.addWidget(self.combo_translator, 3, 1)
@@ -390,6 +380,8 @@ class TopBar(QFrame):
                 (self.combo_tts, "tts_voice"),
             ]:
                 val = presets.get(key)
+                if key == "stt_engine" and str(val).startswith("nisay_cloud"):
+                    val = "nisay_cloud"  # presets saved with the removed N3 / Gemini STT keep using Nisay Transcribe
                 if val:
                     idx = combo.findData(val)
                     if idx >= 0:

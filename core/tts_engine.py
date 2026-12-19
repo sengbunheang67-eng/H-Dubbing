@@ -292,7 +292,7 @@ class TTSEngine:
 
         cmd = [self.ffmpeg_bin, "-i", str(audio_file)]
         res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        for line in res.stderr.splitlines():
+        for line in (res.stderr or "").splitlines():
             if "Duration:" in line:
                 try:
                     time_str = line.split("Duration:")[1].split(",")[0].strip()

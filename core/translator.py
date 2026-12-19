@@ -242,6 +242,8 @@ class ContentTranslator:
         except Exception as oe:
             if getattr(oe, "status_code", None) is not None:
                 raise  # the server answered with an error: asking again over plain HTTP changes nothing
+            if "Timeout" in type(oe).__name__:
+                raise  # no answer in 75 s: a second 75 s wait on the same busy model only doubles the delay
             logger.warning(f"OpenAI SDK error ({oe}). Trying direct HTTP request...")
             req = urllib.request.Request(endpoint, data=json.dumps(payload).encode("utf-8"), headers=headers)
             with urllib.request.urlopen(req, timeout=75) as response:

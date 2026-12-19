@@ -79,6 +79,7 @@ class PostProcessingDialog(QDialog):
         # 2. Blur Mask (Hide old subtitles / watermark)
         # -------------------------------------------------------------
         blur_group = QGroupBox("២. បិទបាំងអក្សរ ឬ Logo ចាស់ (Blur Mask)")
+        blur_group.setVisible(False)
         blur_group.setStyleSheet("QGroupBox { font-weight: 700; color: #f59e0b; border: 1px solid #232738; border-radius: 8px; margin-top: 8px; padding-top: 14px; }")
         blur_layout = QVBoxLayout(blur_group)
         blur_layout.setSpacing(8)
@@ -96,6 +97,7 @@ class PostProcessingDialog(QDialog):
         # 3. Watermark Logo / Text Branding
         # -------------------------------------------------------------
         watermark_group = QGroupBox("៣. ដាក់ Watermark / ឈ្មោះ Channel (Text Logo)")
+        watermark_group.setVisible(False)
         watermark_group.setStyleSheet("QGroupBox { font-weight: 700; color: #10b981; border: 1px solid #232738; border-radius: 8px; margin-top: 8px; padding-top: 14px; }")
         watermark_layout = QVBoxLayout(watermark_group)
         watermark_layout.setSpacing(8)
@@ -164,6 +166,7 @@ class PostProcessingDialog(QDialog):
         # 4. Burn Khmer Subtitles
         # -------------------------------------------------------------
         sub_group = QGroupBox("៤. បោះពុម្ព Subtitle ខ្មែរ (Burn Subtitles)")
+        sub_group.setVisible(False)
         sub_group.setStyleSheet("QGroupBox { font-weight: 700; color: #ec4899; border: 1px solid #232738; border-radius: 8px; margin-top: 8px; padding-top: 14px; }")
         sub_layout = QVBoxLayout(sub_group)
         sub_layout.setSpacing(8)
@@ -186,7 +189,7 @@ class PostProcessingDialog(QDialog):
         # -------------------------------------------------------------
         # 5. Audio Mixing: BGM Volume % & Vocal Boost
         # -------------------------------------------------------------
-        audio_group = QGroupBox("៥. កម្រិតភ្លេង BGM និងសំឡេងនិយាយ (Audio Mixer)")
+        audio_group = QGroupBox("២. កម្រិតភ្លេង BGM និងសំឡេងនិយាយ (Audio Mixer)")
         audio_group.setStyleSheet("QGroupBox { font-weight: 700; color: #06b6d4; border: 1px solid #232738; border-radius: 8px; margin-top: 8px; padding-top: 14px; }")
         audio_layout = QVBoxLayout(audio_group)
         audio_layout.setSpacing(8)
@@ -247,7 +250,7 @@ class PostProcessingDialog(QDialog):
         # -------------------------------------------------------------
         # 6. AI Thumbnail Generator (16:9 YouTube & 9:16 TikTok)
         # -------------------------------------------------------------
-        thumb_group = QGroupBox("៦. បង្កើតរូបភាព Cover / Thumbnail ស្វ័យប្រវត្តិ (AI Thumbnail)")
+        thumb_group = QGroupBox("៣. បង្កើតរូបភាព Cover / Thumbnail ស្វ័យប្រវត្តិ (AI Thumbnail)")
         thumb_group.setStyleSheet("QGroupBox { font-weight: 700; color: #f43f5e; border: 1px solid #232738; border-radius: 8px; margin-top: 8px; padding-top: 14px; }")
         thumb_layout = QVBoxLayout(thumb_group)
         thumb_layout.setSpacing(8)
@@ -384,18 +387,18 @@ class PostProcessingDialog(QDialog):
     def save_and_close(self):
         saved_data = dict(self.settings)
         aspect = self.combo_aspect.currentData()
-        blur_mask = self.check_blur_mask.isChecked()
+        blur_mask = False
         saved_data.update({
             "aspect_ratio": aspect,
             "blur_mask": blur_mask,
             "blur_height": self.settings.get("blur_height", 0.18),
-            "watermark_text": self.txt_watermark.text().strip() if self.check_watermark.isChecked() else "",
+            "watermark_text": "",
             "watermark_pos": self.combo_wm_pos.currentData(),
             "watermark_font": self.combo_wm_font.currentData() or "",
             "watermark_style": self.combo_wm_style.currentData() or "glass_box",
             "watermark_color": self.combo_wm_color.currentData() or "white",
             "watermark_size": self.slider_wm_size.value(),
-            "burn_subtitles": self.check_burn_sub.isChecked(),
+            "burn_subtitles": False,
             "subtitle_color": self.combo_sub_color.currentData(),
             "bgm_volume": self.slider_bgm.value() / 100.0,
             "vocal_volume": self.slider_vocal.value() / 100.0,

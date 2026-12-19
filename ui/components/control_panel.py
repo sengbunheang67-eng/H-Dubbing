@@ -175,12 +175,8 @@ class ControlPanel(QFrame):
         ]), "🎙 សំឡេង")
         self.settings_tabs.addTab(self._make_tab([
             ("📐 ទម្រង់ Frame", self._pages["Frame"]),
-            ("📝 Subtitle ខ្មែរ", self._pages["Subtitle"]),
-            ("🙈 បិទ Subtitle ចាស់ (Blur Mask)", self._pages["Blur Mask"]),
-            ("✨ Effect (គេច Copyright)", self._pages["Effect"]),
         ]), "🎬 វីដេអូ")
         self.settings_tabs.addTab(self._make_tab([
-            ("👑 អក្សរ Watermark / ឈ្មោះ Channel", self._pages["Text Logo"]),
             ("🖼️ Logo PNG", self._pages["Multi Logo"]),
             ("🖼️ Cover / Thumbnail", self._pages["Output"]),
             (None, self.btn_gen_thumbnail),
@@ -193,8 +189,8 @@ class ControlPanel(QFrame):
             (None, self.btn_configure_presets),
         ]), "⚡ ល្បឿន")
         self.settings_tabs.setTabToolTip(0, "STT, AI បកប្រែ, សំឡេងអាន, Demucs, BGM, Echo")
-        self.settings_tabs.setTabToolTip(1, "Frame, Subtitle, Blur Mask, Effect")
-        self.settings_tabs.setTabToolTip(2, "Watermark, Logo PNG, Cover/Thumbnail")
+        self.settings_tabs.setTabToolTip(1, "ទម្រង់ Frame")
+        self.settings_tabs.setTabToolTip(2, "Logo PNG, Cover/Thumbnail")
         self.settings_tabs.setTabToolTip(3, "ល្បឿន AI/Render, Merge, Preset កម្រិតខ្ពស់")
         main_layout.addWidget(self.settings_tabs, stretch=1)
 
@@ -1013,10 +1009,10 @@ class ControlPanel(QFrame):
         """Collects all ControlPanel inline control values into a dictionary"""
         return {
             "aspect_ratio": self.inline_combo_aspect.currentData() or "Original",
-            "blur_mask": self.inline_check_blur.isChecked(),
+            "blur_mask": False,
             "blur_height": self.inline_slider_blur_h.value() / 100.0,
             "blur_strength": self.inline_slider_blur_s.value() / 100.0,
-            "watermark_text": self.inline_edit_txt_logo.text().strip() if self.inline_check_txt_logo.isChecked() else "",
+            "watermark_text": "",
             "watermark_pos": self.inline_combo_txt_pos.currentData() or "top_right",
             "watermark_layout": dict(self.watermark_layout) if (
                 self.watermark_layout and self.inline_combo_txt_pos.currentData() == "custom") else None,
@@ -1025,7 +1021,7 @@ class ControlPanel(QFrame):
             "watermark_style": self.inline_combo_txt_style.currentData() or "glass_box",
             "watermark_color": self.inline_combo_txt_color.currentData() or "white",
             "watermark_size": self.inline_slider_txt_size.value(),
-            "burn_subtitles": self.inline_check_sub.isChecked(),
+            "burn_subtitles": False,
             "subtitle_color": self.inline_combo_sub_color.currentData() or "&H00FFFFFF",
             "subtitle_style": self.inline_combo_sub_style.currentData() or "outline",
             "subtitle_size": self.inline_combo_sub_size.currentData() or "medium",
@@ -1037,11 +1033,10 @@ class ControlPanel(QFrame):
             "review_speakers": self.inline_check_spk_group.isChecked() and self.inline_check_spk_review.isChecked(),
             "speaker_memory": self.inline_check_spk_group.isChecked() and self.inline_check_spk_memory.isChecked(),
             "multi_logos": list(self.multi_logos),
-            "effect_flip": self.inline_check_fx_flip.isChecked(),
-            "flip_keep_sub": self.inline_spin_flip_keep.value(),
-            "effect_zoom": self.inline_check_fx_zoom.isChecked(),
-            "effect_color": self.inline_check_fx_color.isChecked(),
-            "effect_vignette": self.inline_check_fx_vignette.isChecked(),
+            "effect_flip": False,
+            "effect_zoom": False,
+            "effect_color": False,
+            "effect_vignette": False,
             "generate_thumbnail": self.is_thumbnail_enabled(),
             "thumbnail_title": self.inline_edit_thumb_title.text().strip(),
             "split_pipeline": self.is_split_pipeline_enabled(),

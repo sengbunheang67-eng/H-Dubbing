@@ -472,12 +472,9 @@ class MainWindow(QMainWindow):
         self._sync_preview()
         self.persist_all_presets()
         ratio = new_settings.get("aspect_ratio", "Original")
-        blur = "On" if new_settings.get("blur_mask") else "Off"
-        wm = new_settings.get("watermark_text") or "Off"
-        sub = "Burn" if new_settings.get("burn_subtitles") else "Off"
         bgm_pct = int(new_settings.get("bgm_volume", 0.30) * 100)
         thumb = "On" if new_settings.get("generate_thumbnail") else "Off"
-        msg = f"Preset បានកំណត់ & រក្សាទុក៖ {ratio} | Blur: {blur} | WM: {wm} | Sub: {sub} | BGM: {bgm_pct}% | Thumb: {thumb}"
+        msg = f"Preset បានកំណត់ & រក្សាទុក៖ {ratio} | BGM: {bgm_pct}% | Thumb: {thumb}"
         self.status_bar.showMessage(msg, 5000)
         logger.info(msg)
 

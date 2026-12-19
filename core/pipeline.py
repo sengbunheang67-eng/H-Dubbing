@@ -35,7 +35,7 @@ class DubbingPipelineWorker(QThread):
         self, 
         video_paths: list, 
         tts_voice: str = "auto_detect",
-        gemini_model: str = "gemini-1.5-flash",
+        gemini_model: str = "gpt-5.6-luna",
         whisper_model: str = "base",
         auto_merge: bool = True,
         bgm_volume: float = 0.30,
